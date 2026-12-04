@@ -21,6 +21,8 @@ const purchases = {
   success: { orders: 0, pizzas: 0, revenue: 0, latency: 0 },
   failure: { orders: 0, pizzas: 0, revenue: 0, latency: 0 },
 };
+const activeUsers = {};
+const ACTIVE_WINDOW_MS = 5 * 60 * 1000; // 5 minutes
 
 // Function to track when a pizza is purchased
 function pizzaPurchase(success, latency, revenue, pizzas) {
@@ -28,6 +30,32 @@ function pizzaPurchase(success, latency, revenue, pizzas) {
   purchases[success].pizzas += pizzas;
   purchases[success].revenue += revenue;
   purchases[success].latency += latency;
+}
+
+// Function to track authenticated users who have made a request in the last 5 minutes
+function trackActiveUser(req, res, path) {
+  if (!req.user) return; // not logged in
+
+  const isLogout =
+    req.method === 'DELETE' &&
+    path === '/api/auth/' &&
+    res.statusCode >= 200 && res.statusCode < 300;
+
+  if (isLogout) {
+    delete activeUsers[req.user.id];
+  } else {
+    activeUsers[req.user.id] = Date.now();
+  }
+}
+
+function getActiveUserCount() {
+  const cutoff = Date.now() - ACTIVE_WINDOW_MS;
+  Object.keys(activeUsers).forEach((id) => {
+    if (activeUsers[id] < cutoff) {
+      delete activeUsers[id];
+    }
+  });
+  return Object.keys(activeUsers).length;
 }
 
 // Middleware to track requests
@@ -41,6 +69,8 @@ function requestTracker(req, res, next) {
     requests[endpoint] = requests[endpoint] || {method: req.method, path, latency: 0, count: 0};
     requests[endpoint].latency += latency;
     requests[endpoint].count++;
+
+    trackActiveUser(req, res, path);
   });
   next();
 }
@@ -83,6 +113,8 @@ setInterval(() => {
       metrics.push(createMetric('revenue', revenue, '1', 'sum', 'asDouble', {}));
     }
   });
+
+  metrics.push(createMetric('active_user', getActiveUserCount(), '1', 'gauge', 'asInt', {}));
 
   sendMetricToGrafana(metrics);
 }, 10000);
