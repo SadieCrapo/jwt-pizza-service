@@ -15,7 +15,7 @@ function getMemoryUsagePercentage() {
 }
 
 // Metrics stored in memory
-const requests = { GET: 0, POST: 0, PUT: 0, DELETE: 0 };
+const requests = {};
 const authAttempts = { success: 0, failure: 0 };
 let greetingChangedCount = 0;
 
@@ -26,7 +26,16 @@ function greetingChanged() {
 
 // Middleware to track requests
 function requestTracker(req, res, next) {
-  requests[req.method] = requests[req.method] + 1;
+  const start = Date.now();
+  res.on('finish', () => {
+    const latency = Date.now() - start;  // milliseconds
+    const path = req.route ? req.baseUrl + req.route.path : 'unknown';
+    const endpoint = `[${req.method}] ${path}`;
+
+    requests[endpoint] = requests[endpoint] || {method: req.method, path, latency: 0, count: 0};
+    requests[endpoint].latency += latency;
+    requests[endpoint].count++;
+  });
   next();
 }
 
@@ -41,8 +50,12 @@ function authTracker(req, res, next) {
 // This will periodically send metrics to Grafana
 setInterval(() => {
   const metrics = [];
-  Object.keys(requests).forEach((method) => {
-    metrics.push(createMetric('requests', requests[method], '1', 'sum', 'asInt', { method }));
+  Object.keys(requests).forEach((endpoint) => {
+    const { method, path, latency, count } = requests[endpoint];
+    const attributes = { method, path };
+
+    metrics.push(createMetric('requests', count, '1', 'sum', 'asInt', attributes));
+    metrics.push(createMetric('request_latency', latency, 'ms', 'sum', 'asDouble', attributes));
   });
 
   metrics.push(createMetric('cpu_percent', getCpuUsagePercentage(), '%', 'gauge', 'asDouble', {}));
