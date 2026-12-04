@@ -15,7 +15,7 @@ function getMemoryUsagePercentage() {
 }
 
 // Metrics stored in memory
-const requests = {};
+const requests = { GET: 0, POST: 0, PUT: 0, DELETE: 0 };
 let greetingChangedCount = 0;
 
 // Function to track when the greeting is changed
@@ -25,16 +25,15 @@ function greetingChanged() {
 
 // Middleware to track requests
 function requestTracker(req, res, next) {
-  const endpoint = `[${req.method}] ${req.path}`;
-  requests[endpoint] = (requests[endpoint] || 0) + 1;
+  requests[req.method] = requests[req.method] + 1;
   next();
 }
 
 // This will periodically send metrics to Grafana
 setInterval(() => {
   const metrics = [];
-  Object.keys(requests).forEach((endpoint) => {
-    metrics.push(createMetric('requests', requests[endpoint], '1', 'sum', 'asInt', { endpoint }));
+  Object.keys(requests).forEach((method) => {
+    metrics.push(createMetric('requests', requests[method], '1', 'sum', 'asInt', { method }));
   });
 
   metrics.push(createMetric('cpu_percent', getCpuUsagePercentage(), '%', 'gauge', 'asDouble', {}));
