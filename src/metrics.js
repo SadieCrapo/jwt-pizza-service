@@ -15,13 +15,19 @@ function getMemoryUsagePercentage() {
 }
 
 // Metrics stored in memory
-const requests = {};
+const requests = {}; // { method, path, latency, count }
 const authAttempts = { success: 0, failure: 0 };
-let greetingChangedCount = 0;
+const purchases = {
+  success: { orders: 0, pizzas: 0, revenue: 0, latency: 0 },
+  failure: { orders: 0, pizzas: 0, revenue: 0, latency: 0 },
+};
 
-// Function to track when the greeting is changed
-function greetingChanged() {
-  greetingChangedCount++;
+// Function to track when a pizza is purchased
+function pizzaPurchase(success, latency, revenue, pizzas) {
+  purchases[success].orders++;
+  purchases[success].pizzas += pizzas;
+  purchases[success].revenue += revenue;
+  purchases[success].latency += latency;
 }
 
 // Middleware to track requests
@@ -66,7 +72,17 @@ setInterval(() => {
     metrics.push(createMetric('auth_attempt', authAttempts[success], '1', 'sum', 'asInt', { success }));
   });
 
-  metrics.push(createMetric('greetingChange', greetingChangedCount, '1', 'sum', 'asInt', {}));
+  Object.keys(purchases).forEach((success) => {
+    const { orders, pizzas, revenue, latency } = purchases[success];
+
+    metrics.push(createMetric('purchase', orders, '1', 'sum', 'asInt', { success }));
+    metrics.push(createMetric('purchase_latency', latency, 'ms', 'sum', 'asDouble', { success }));
+
+    if (success === 'success') {
+      metrics.push(createMetric('pizza', pizzas, '1', 'sum', 'asInt', {}));
+      metrics.push(createMetric('revenue', revenue, '1', 'sum', 'asDouble', {}));
+    }
+  });
 
   sendMetricToGrafana(metrics);
 }, 10000);
@@ -132,4 +148,4 @@ function sendMetricToGrafana(metrics) {
     });
 }
 
-module.exports = { requestTracker, authTracker, greetingChanged };
+module.exports = { requestTracker, authTracker, pizzaPurchase };
