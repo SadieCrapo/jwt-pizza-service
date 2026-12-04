@@ -16,6 +16,7 @@ function getMemoryUsagePercentage() {
 
 // Metrics stored in memory
 const requests = { GET: 0, POST: 0, PUT: 0, DELETE: 0 };
+const authAttempts = { success: 0, failure: 0 };
 let greetingChangedCount = 0;
 
 // Function to track when the greeting is changed
@@ -29,6 +30,14 @@ function requestTracker(req, res, next) {
   next();
 }
 
+// Middleware to track auth attempts
+function authTracker(req, res, next) {
+  res.on('finish', () => {
+    (res.statusCode >= 200 && res.statusCode < 300) ? authAttempts.success++ : authAttempts.failure++;
+  });
+  next();
+}
+
 // This will periodically send metrics to Grafana
 setInterval(() => {
   const metrics = [];
@@ -39,6 +48,10 @@ setInterval(() => {
   metrics.push(createMetric('cpu_percent', getCpuUsagePercentage(), '%', 'gauge', 'asDouble', {}));
 
   metrics.push(createMetric('memory_percent', getMemoryUsagePercentage(), '%', 'gauge', 'asDouble', {}));
+
+  Object.keys(authAttempts).forEach((success) => {
+    metrics.push(createMetric('auth_attempt', authAttempts[success], '1', 'sum', 'asInt', { success }));
+  });
 
   metrics.push(createMetric('greetingChange', greetingChangedCount, '1', 'sum', 'asInt', {}));
 
@@ -106,4 +119,4 @@ function sendMetricToGrafana(metrics) {
     });
 }
 
-module.exports = { requestTracker, greetingChanged };
+module.exports = { requestTracker, authTracker, greetingChanged };
