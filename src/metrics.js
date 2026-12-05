@@ -15,7 +15,7 @@ function getMemoryUsagePercentage() {
 }
 
 // Metrics stored in memory
-const requests = {}; // { method, path, latency, count }
+const requests = {}; // { method, path, status, latency, count }
 const authAttempts = { success: 0, failure: 0 };
 const purchases = {
   success: { orders: 0, pizzas: 0, revenue: 0, latency: 0 },
@@ -64,9 +64,10 @@ function requestTracker(req, res, next) {
   res.on('finish', () => {
     const latency = Date.now() - start;  // milliseconds
     const path = req.route ? req.baseUrl + req.route.path : 'unknown';
-    const endpoint = `[${req.method}] ${path}`;
+    const status = `${Math.floor(res.statusCode / 100)}xx`;
+    const endpoint = `[${req.method}] ${path} ${status}`;
 
-    requests[endpoint] = requests[endpoint] || {method: req.method, path, latency: 0, count: 0};
+    requests[endpoint] = requests[endpoint] || {method: req.method, path, status, latency: 0, count: 0};
     requests[endpoint].latency += latency;
     requests[endpoint].count++;
 
@@ -87,8 +88,8 @@ function authTracker(req, res, next) {
 setInterval(() => {
   const metrics = [];
   Object.keys(requests).forEach((endpoint) => {
-    const { method, path, latency, count } = requests[endpoint];
-    const attributes = { method, path };
+    const { method, path, status, latency, count } = requests[endpoint];
+    const attributes = { method, path, status };
 
     metrics.push(createMetric('requests', count, '1', 'sum', 'asInt', attributes));
     metrics.push(createMetric('request_latency', latency, 'ms', 'sum', 'asDouble', attributes));
