@@ -52,7 +52,12 @@ app.use('*', (req, res) => {
 
 // Default error handler for all exceptions and errors.
 app.use((err, req, res, next) => {
-  res.status(err.statusCode ?? 500).json({ message: err.message, stack: err.stack });
+  logger.log('error', 'http exception', {
+    message: err.message,
+    statusCode: err.statusCode ?? 500,
+    stack: err.stack,
+  });
+  res.status(err.statusCode ?? 500).json({ message: err.message });
   next();
 });
 
