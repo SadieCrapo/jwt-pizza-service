@@ -4,6 +4,7 @@ const { Role, DB } = require('../database/database.js');
 const { authRouter } = require('./authRouter.js');
 const { asyncHandler, StatusCodeError } = require('../endpointHelper.js');
 const { pizzaPurchase } = require('../metrics.js');
+const logger = require('../logger.js');
 
 const orderRouter = express.Router();
 
@@ -80,16 +81,24 @@ orderRouter.post(
   asyncHandler(async (req, res) => {
     const orderReq = req.body;
     const order = await DB.addDinerOrder(req.user, orderReq);
-    
+    const factoryReq = JSON.stringify({ diner: { id: req.user.id, name: req.user.name, email: req.user.email }, order });
     const start = Date.now();
     const r = await fetch(`${config.factory.url}/api/order`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', authorization: `Bearer ${config.factory.apiKey}` },
-      body: JSON.stringify({ diner: { id: req.user.id, name: req.user.name, email: req.user.email }, order }),
+      body: factoryReq,
     });
     const latency = Date.now() - start;
 
     const j = await r.json();
+
+    logger.log(r.ok ? 'info' : 'error', 'factory', {
+      reqBody: JSON.stringify(factoryReq),
+      resBody: JSON.stringify(j),
+      statusCode: r.status,
+      duration: latency,
+    });
+
     if (r.ok) {
       pizzaPurchase('success', latency, order.items.reduce((sum, item) => sum + item.price, 0), order.items.length);
       res.send({ order, followLinkToEndChaos: j.reportUrl, jwt: j.jwt });

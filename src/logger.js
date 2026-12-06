@@ -41,7 +41,7 @@ class Logger {
 
   sanitize(logData) {
     logData = JSON.stringify(logData);
-    return logData.replace(/\\"(password|token)\\":\s*\\"[^"]*\\"/g, '\\"$1\\": \\"*****\\"');
+    return logData.replace(/\\"(password|token|jwt)\\":\s*\\"[^"]*\\"/g, '\\"$1\\": \\"*****\\"');
   }
 
   sendLogToGrafana(event) {
