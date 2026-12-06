@@ -11,7 +11,7 @@ class Logger {
         method: req.method,
         statusCode: res.statusCode,
         reqBody: JSON.stringify(req.body),
-        resBody: JSON.stringify(resBody),
+        resBody: typeof resBody === 'string' ? resBody : JSON.stringify(resBody),
       };
       const level = this.statusToLogLevel(res.statusCode);
       this.log(level, 'http', logData);
@@ -41,8 +41,7 @@ class Logger {
 
   sanitize(logData) {
     logData = JSON.stringify(logData);
-    return logData.replace(/\\"(password|token)\\":\s*\\"[^"]*\\"/g, '\\"$1\\": \\"*****\\"'
-);
+    return logData.replace(/\\"(password|token)\\":\s*\\"[^"]*\\"/g, '\\"$1\\": \\"*****\\"');
   }
 
   sendLogToGrafana(event) {
