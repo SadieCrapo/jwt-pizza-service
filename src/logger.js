@@ -55,7 +55,7 @@ class Logger {
       },
     }).then((res) => {
       if (!res.ok) console.log('Failed to send log to Grafana');
-    });
+    }).catch((err) => console.error('Failed to send log to Grafana:', err.message));
   }
 }
 module.exports = new Logger();
