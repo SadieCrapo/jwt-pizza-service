@@ -6,6 +6,7 @@ class Logger {
     res.send = (resBody) => {
       const logData = {
         authorized: !!req.headers.authorization,
+        user: req.user ? req.user.email : 'unknown',
         path: req.originalUrl,
         method: req.method,
         statusCode: res.statusCode,
@@ -40,7 +41,8 @@ class Logger {
 
   sanitize(logData) {
     logData = JSON.stringify(logData);
-    return logData.replace(/\\"password\\":\s*\\"[^"]*\\"/g, '\\"password\\": \\"*****\\"');
+    return logData.replace(/\\"(password|token)\\":\s*\\"[^"]*\\"/g, '\\"$1\\": \\"*****\\"'
+);
   }
 
   sendLogToGrafana(event) {
