@@ -2,6 +2,7 @@ const config = require('./config');
 
 class Logger {
   httpLogger = (req, res, next) => {
+    const start = Date.now();
     let send = res.send;
     res.send = (resBody) => {
       const logData = {
@@ -12,6 +13,7 @@ class Logger {
         statusCode: res.statusCode,
         reqBody: JSON.stringify(req.body),
         resBody: typeof resBody === 'string' ? resBody : JSON.stringify(resBody),
+        duration: Date.now() - start,
       };
       const level = this.statusToLogLevel(res.statusCode);
       this.log(level, 'http', logData);
